@@ -193,6 +193,7 @@ Para execução sem Docker, cada módulo pode ser iniciado individualmente com `
 
 ---
 
-**Organização:** Hospital Albert Bezerra  
+**Organização:** Hospital Adventista de Belém 
 **Área:** TI Sistemas  
 **Ano:** 2026
+**Feito por:** Emerson Gabriel da Silva Guimarães
