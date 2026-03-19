@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitoramento de Contratos HAB-CMAB</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/sidebar.css">
+</head>
+<body>
+  <div id="sidebar-container"></div>
+  <div class="container">
+    <header>
+      <img src="logo.jpg" alt="Hospital Logo" class="logo">
+      <div>
+        <h1>Monitoramento de Contratos HAB-CMAB</h1>
+        <p class="subtitle">Sistema de Gestão e Controle de Contratos</p>
+      </div>
+    </header>
+
+    <!-- Estatísticas -->
+    <div class="stats-container" id="statsContainer">
+      <div class="stat-card">
+        <h3>Total de Contratos</h3>
+        <p class="stat-value" id="totalContratos">0</p>
+      </div>
+      <div class="stat-card">
+        <h3>Valor Total Mensal</h3>
+        <p class="stat-value" id="valorTotal">R$ 0,00</p>
+      </div>
+    </div>
+
+    <!-- Botões de Ação -->
+    <div class="actions">
+      <button class="btn btn-primary" onclick="openModal()">+ Novo Contrato</button>
+      <input type="text" id="searchInput" placeholder="🔍 Buscar por empresa, CNPJ ou software..." onkeyup="filterContratos()">
+    </div>
+
+    <!-- Tabela de Contratos -->
+    <div class="table-container">
+      <table id="contratosTable">
+        <thead>
+          <tr>
+            <th>CNPJ</th>
+            <th>Empresa</th>
+            <th>Software</th>
+            <th>Valor</th>
+            <th>Pagamento</th>
+            <th>Segmento</th>
+            <th>Contrato</th>
+            <th>Grau</th>
+            <th>Renovação</th>
+            <th>Distrato/Contrato</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="contratosBody">
+          <tr>
+            <td colspan="12" class="loading">Carregando contratos...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal para Adicionar/Editar Contrato -->
+  <div id="contratoModal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeModal()">&times;</span>
+      <h2 id="modalTitle">Novo Contrato</h2>
+      <form id="contratoForm" onsubmit="saveContrato(event)">
+        <input type="hidden" id="contratoId">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="cnpj">CNPJ *</label>
+            <input type="text" id="cnpj" required placeholder="00.000.000/0000-00">
+          </div>
+          <div class="form-group">
+            <label for="empresa">Empresa *</label>
+            <input type="text" id="empresa" required placeholder="Nome da empresa">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="software">Software *</label>
+          <input type="text" id="software" required placeholder="Nome do software ou serviço">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="valor">Valor (R$) *</label>
+            <input type="number" id="valor" step="0.01" required placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label for="pagamento">Pagamento *</label>
+            <select id="pagamento" required>
+              <option value="">Selecione...</option>
+              <option value="Mensal">Mensal</option>
+              <option value="Anual">Anual</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="segmento">Segmento *</label>
+            <select id="segmento" required>
+              <option value="">Selecione...</option>
+              <option value="Sistemas">Sistemas</option>
+              <option value="Compliance">Compliance</option>
+              <option value="Infraestrutura">Infraestrutura</option>
+              <option value="Licenças">Licenças</option>
+              <option value="Consultoria">Consultoria</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="contrato">Contrato *</label>
+            <select id="contrato" required>
+              <option value="">Selecione...</option>
+              <option value="Mensal">Mensal</option>
+              <option value="Anual">Anual</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="grau_contrato">Grau do Contrato *</label>
+            <select id="grau_contrato" required>
+              <option value="">Selecione...</option>
+              <option value="GRAU 1">GRAU 1</option>
+              <option value="GRAU 2">GRAU 2</option>
+              <option value="GRAU 3">GRAU 3</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="renovacao">Renovação</label>
+            <select id="renovacao">
+              <option value="">Selecione...</option>
+              <option value="Automatica">Automática</option>
+              <option value="Manual">Manual</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="distrato_contrato">Distrato/Contrato</label>
+            <input type="text" id="distrato_contrato" placeholder="Informações sobre distrato">
+          </div>
+          <div class="form-group">
+            <label for="status_produto">Status do Produto *</label>
+            <select id="status_produto" required>
+              <option value="">Selecione...</option>
+              <option value="Implantado">Implantado</option>
+              <option value="Em Implantação">Em Implantação</option>
+              <option value="Aguardando">Aguardando</option>
+              <option value="Cancelado">Cancelado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/sidebar.js"></script>
+</body>
+</html>

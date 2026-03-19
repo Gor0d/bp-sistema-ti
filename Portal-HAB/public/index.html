@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal HAB - Sistemas TI</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/sidebar.css">
+</head>
+<body>
+  <div id="sidebar-container"></div>
+  <div class="container">
+    <header>
+      <img src="logo.jpg" alt="Hospital Logo" class="logo">
+      <div>
+        <h1>Portal de Sistemas - HAB</h1>
+        <p class="subtitle">Centro de Gerenciamento e Controle</p>
+      </div>
+    </header>
+
+    <!-- Informações do usuário -->
+    <div class="user-info" id="userInfo"></div>
+
+    <!-- Grid de Sistemas -->
+    <div class="systems-grid">
+
+      <div class="system-card" onclick="abrirSistema('contratos')">
+        <div class="system-icon">📋</div>
+        <h2>Contratos HAB-CMAB</h2>
+        <p>Gestão e controle de contratos</p>
+        <span class="system-badge">106 contratos</span>
+      </div>
+
+      <div class="system-card" onclick="abrirSistema('versoes')">
+        <div class="system-icon">🔄</div>
+        <h2>Versões ERPs</h2>
+        <p>Monitoramento de versões MV Soul</p>
+        <span class="system-badge">17 sistemas</span>
+      </div>
+
+      <div class="system-card" onclick="abrirSistema('projetos')">
+        <div class="system-icon">📊</div>
+        <h2>Projetos</h2>
+        <p>Acompanhamento de projetos em tempo real</p>
+        <span class="system-badge">5 projetos</span>
+      </div>
+
+      <div class="system-card" onclick="abrirSistema('ferias')">
+        <div class="system-icon">📅</div>
+        <h2>Calendário de Férias</h2>
+        <p>Planejamento de férias TI Sistemas</p>
+        <span class="system-badge">10 colaboradores</span>
+      </div>
+
+      <div class="system-card" onclick="abrirSistema('demandas')">
+        <div class="system-icon">📋</div>
+        <h2>Demandas Kanban</h2>
+        <p>Gestão visual de tarefas e projetos</p>
+        <span class="system-badge">11 demandas</span>
+      </div>
+
+    </div>
+
+    <!-- Informações e links rápidos -->
+    <div class="quick-info">
+      <div class="info-card">
+        <h3>🔐 Acesso</h3>
+        <p>Login único para todos os sistemas</p>
+      </div>
+      <div class="info-card">
+        <h3>💾 Dados</h3>
+        <p>Banco de dados centralizado</p>
+      </div>
+      <div class="info-card">
+        <h3>🎨 Interface</h3>
+        <p>Design institucional padronizado</p>
+      </div>
+    </div>
+
+    <footer>
+      <p>&copy; 2026 Hospital Adventista de Belém - Tecnologia da Informação</p>
+    </footer>
+  </div>
+
+  <script src="js/auth.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/sidebar.js"></script>
+</body>
+</html>

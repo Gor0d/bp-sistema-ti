@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Portal HAB</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="login-container">
+    <div class="logo-container">
+      <img src="logo.jpg" alt="Hospital Logo">
+      <h1>Portal HAB</h1>
+      <p>Acesso aos Sistemas de TI</p>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label for="email">E-mail</label>
+        <input type="email" id="email" required autocomplete="email">
+      </div>
+
+      <div class="form-group">
+        <label for="senha">Senha</label>
+        <input type="password" id="senha" required autocomplete="current-password">
+      </div>
+
+      <button type="submit" class="btn-login" id="btnLogin">Entrar</button>
+    </form>
+
+    <div style="margin-top: 20px; padding: 15px; background: #f0f4f8; border-radius: 8px; font-size: 0.9em; color: #555;">
+      <strong style="color: #005BBB;">Contas de Acesso:</strong><br><br>
+      <strong>T.I Sistemas:</strong> sistemas@hospital.com<br>
+      <strong>Infraestrutura:</strong> infra@hospital.com<br>
+      <strong>Admin:</strong> admin@hospital.com<br>
+      <br><span style="color: #999;">Senha: admin123</span>
+    </div>
+  </div>
+
+  <script>
+    function showAlert(message, type = 'error') {
+      const alertBox = document.getElementById('alertBox');
+      alertBox.textContent = message;
+      alertBox.className = `alert alert-${type}`;
+      alertBox.style.display = 'block';
+
+      setTimeout(() => {
+        alertBox.style.display = 'none';
+      }, 5000);
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+
+      const btnLogin = document.getElementById('btnLogin');
+      const email = document.getElementById('email').value;
+      const senha = document.getElementById('senha').value;
+
+      btnLogin.disabled = true;
+      btnLogin.textContent = 'Entrando...';
+
+      try {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ email, senha })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Erro ao fazer login');
+        }
+
+        localStorage.setItem('token', data.token);
+        localStorage.setItem('usuario', JSON.stringify(data.usuario));
+
+        showAlert('Login realizado com sucesso! Redirecionando...', 'info');
+
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 1000);
+
+      } catch (error) {
+        showAlert(error.message);
+        btnLogin.disabled = false;
+        btnLogin.textContent = 'Entrar';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const token = localStorage.getItem('token');
+      if (token) {
+        window.location.href = '/';
+      }
+    });
+  </script>
+</body>
+</html>

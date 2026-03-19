@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log*
+*.db
+.git
+.gitignore
+*.bat
+*.xlsx
+README.md
+shared
+.dockerignore
+docker-compose.yml
+Dockerfile

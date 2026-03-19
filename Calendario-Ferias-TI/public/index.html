@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calendário de Férias - TI Sistemas</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/sidebar.css">
+</head>
+<body>
+  <div id="sidebar-container"></div>
+  <div class="container">
+    <header>
+      <img src="logo.jpg" alt="Hospital Logo" class="logo">
+      <div>
+        <h1>Calendário de Férias - TI Sistemas</h1>
+        <p class="subtitle">Gestão e Planejamento de Férias</p>
+      </div>
+    </header>
+
+    <!-- Estatísticas -->
+    <div class="stats-container" id="statsContainer">
+      <div class="stat-card">
+        <h3>Total Colaboradores</h3>
+        <p class="stat-value" id="totalColaboradores">0</p>
+      </div>
+      <div class="stat-card">
+        <h3>Férias Planejadas</h3>
+        <p class="stat-value" id="feriasPlanejadas">0</p>
+      </div>
+      <div class="stat-card">
+        <h3>Férias Aprovadas</h3>
+        <p class="stat-value" id="feriasAprovadas">0</p>
+      </div>
+      <div class="stat-card">
+        <h3>Total Dias Extras</h3>
+        <p class="stat-value" id="totalDiasExtras">0</p>
+      </div>
+    </div>
+
+    <!-- Filtros e Ações -->
+    <div class="actions">
+      <button class="btn btn-primary" onclick="openModalFerias()">📅 Adicionar Férias</button>
+      <button class="btn btn-secondary" onclick="openModalColaborador()">👤 Novo Colaborador</button>
+      <button class="btn btn-secondary" onclick="openModalDiasExtras()">➕ Adicionar Dias Extras</button>
+      <select id="anoFilter" onchange="filtrarAno()">
+        <option value="2024">2024</option>
+        <option value="2025">2025</option>
+        <option value="2026" selected>2026</option>
+      </select>
+    </div>
+
+    <!-- Visualização em Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('calendario')">📅 Calendário</button>
+      <button class="tab-btn" onclick="showTab('lista')">📋 Lista</button>
+      <button class="tab-btn" onclick="showTab('colaboradores')">👥 Colaboradores</button>
+    </div>
+
+    <!-- Tab Calendário -->
+    <div id="tab-calendario" class="tab-content active">
+      <div class="calendar-container">
+        <div class="calendar-header">
+          <button class="btn-nav" onclick="mesAnterior()">◀</button>
+          <h2 id="mesAno"></h2>
+          <button class="btn-nav" onclick="mesProximo()">▶</button>
+        </div>
+        <div id="calendario" class="calendar-grid"></div>
+      </div>
+
+      <!-- Legenda -->
+      <div class="legenda">
+        <h3>Legenda de Colaboradores:</h3>
+        <div id="legendaColaboradores"></div>
+      </div>
+    </div>
+
+    <!-- Tab Lista -->
+    <div id="tab-lista" class="tab-content">
+      <div class="table-container">
+        <table id="feriasTable">
+          <thead>
+            <tr>
+              <th>Colaborador</th>
+              <th>Cargo</th>
+              <th>Data Início</th>
+              <th>Data Fim</th>
+              <th>Dias</th>
+              <th>Tipo</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="feriasTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab Colaboradores -->
+    <div id="tab-colaboradores" class="tab-content">
+      <div class="table-container">
+        <table id="colaboradoresTable">
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>Cargo</th>
+              <th>Admissão</th>
+              <th>Email</th>
+              <th>Dias Férias/Ano</th>
+              <th>Dias Extras</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="colaboradoresTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Adicionar Férias -->
+  <div id="modalFerias" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalFeriasTitle">Adicionar Férias</h2>
+        <span class="close" onclick="closeModalFerias()">&times;</span>
+      </div>
+      <form id="formFerias" onsubmit="salvarFerias(event)">
+        <div class="form-group">
+          <label for="colaborador_id">Colaborador *</label>
+          <select id="colaborador_id" required></select>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="data_inicio">Data Início *</label>
+            <input type="date" id="data_inicio" onchange="calcularDiasEntreDatas()" required>
+          </div>
+          <div class="form-group">
+            <label for="data_fim">Data Fim *</label>
+            <input type="date" id="data_fim" onchange="calcularDiasEntreDatas()" required>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="quantidade_dias">Quantidade de Dias * <small style="color: #666;">(editável)</small></label>
+            <div style="display: flex; gap: 10px; align-items: center;">
+              <button type="button" onclick="ajustarDias(-1)" style="padding: 10px 15px; background: #dc3545; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">-</button>
+              <input type="number" id="quantidade_dias" min="1" required title="Você pode editar manualmente para aumentar ou diminuir os dias" style="flex: 1;">
+              <button type="button" onclick="ajustarDias(1)" style="padding: 10px 15px; background: #28a745; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">+</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="ano_referencia">Ano Referência *</label>
+            <input type="number" id="ano_referencia" value="2026" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="tipo_ferias">Tipo de Férias *</label>
+          <select id="tipo_ferias" onchange="calcularDias()" required>
+            <option value="">Selecione...</option>
+            <option value="Férias Completas (30 dias)">Férias Completas (30 dias)</option>
+            <option value="Primeira Parcela (15 dias)">Primeira Parcela (15 dias)</option>
+            <option value="Segunda Parcela (15 dias)">Segunda Parcela (15 dias)</option>
+            <option value="Primeira Parcela (20 dias)">Primeira Parcela (20 dias)</option>
+            <option value="Segunda Parcela (10 dias)">Segunda Parcela (10 dias)</option>
+            <option value="Personalizado">Personalizado</option>
+            <option value="Férias + Dias Extras">Férias + Dias Extras</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="status">Status *</label>
+          <select id="status" required>
+            <option value="Planejada">Planejada</option>
+            <option value="Aprovada">Aprovada</option>
+            <option value="Em Andamento">Em Andamento</option>
+            <option value="Concluída">Concluída</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="observacoes">Observações</label>
+          <textarea id="observacoes" rows="3"></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModalFerias()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Colaborador -->
+  <div id="modalColaborador" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Novo Colaborador</h2>
+        <span class="close" onclick="closeModalColaborador()">&times;</span>
+      </div>
+      <form id="formColaborador" onsubmit="salvarColaborador(event)">
+        <div class="form-group">
+          <label for="nome">Nome *</label>
+          <input type="text" id="nome" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="cargo">Cargo *</label>
+            <input type="text" id="cargo" required>
+          </div>
+          <div class="form-group">
+            <label for="data_admissao">Data Admissão *</label>
+            <input type="date" id="data_admissao" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="dias_ferias_ano">Dias Férias/Ano *</label>
+            <input type="number" id="dias_ferias_ano" value="30" min="0" required>
+          </div>
+          <div class="form-group">
+            <label for="dias_extras">Dias Extras</label>
+            <input type="number" id="dias_extras" value="0" min="0">
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModalColaborador()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Dias Extras -->
+  <div id="modalDiasExtras" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Adicionar Dias Extras</h2>
+        <span class="close" onclick="closeModalDiasExtras()">&times;</span>
+      </div>
+      <form id="formDiasExtras" onsubmit="salvarDiasExtras(event)">
+        <div class="form-group">
+          <label for="colaborador_id_extras">Colaborador *</label>
+          <select id="colaborador_id_extras" required></select>
+        </div>
+
+        <div class="form-group">
+          <label for="dias">Quantidade de Dias *</label>
+          <input type="number" id="dias" min="1" required>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModalDiasExtras()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Adicionar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/sidebar.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

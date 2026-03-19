@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel de Leitos — Controle de Acesso</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="header-brand">
+        <img src="assets/logo.jpg" alt="Logo" class="header-logo" style="width:32px;height:32px;object-fit:cover;border-radius:8px;flex-shrink:0;">
+        <h1>Painel de Leitos</h1>
+      </div>
+      <div class="header-status">
+        <span id="status-ws" class="badge badge-off">Desconectado</span>
+        <span id="ultima-sync">—</span>
+        <span id="span-nome-usr" style="color:#aaa;font-size:0.82rem;"></span>
+      <a href="cadastro.html" class="btn-cadastro">+ Cadastrar Autorizado</a>
+      <a id="link-admin" href="admin.html" class="btn-cadastro" style="background:#374151;display:none;">Admin</a>
+      <button id="btn-privacidade" onclick="togglePrivacidade()" style="background:#1e3a5f;color:#cbd5e1;border:1px solid #334155;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:0.82rem;" title="Ocultar/revelar nomes">
+        <svg id="icone-olho" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button onclick="sair()" style="background:#6b7280;color:#fff;border:none;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:0.82rem;">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Modal Histórico -->
+  <div id="modal-historico" class="modal-overlay hidden">
+    <div class="modal-box modal-box-lg">
+      <h2>Histórico do Leito</h2>
+      <p id="hist-leito-info" class="modal-info"></p>
+      <div id="hist-corpo">
+        <p class="loading">Carregando...</p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancelar" onclick="fecharHistorico()">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Trocar Acompanhante -->
+  <div id="modal-troca" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h2>Trocar Acompanhante</h2>
+      <p id="modal-paciente-info" class="modal-info"></p>
+
+      <div class="form-group">
+        <label for="troca-nome">Nome Completo</label>
+        <input type="text" id="troca-nome" placeholder="Nome do novo acompanhante">
+      </div>
+      <div class="form-group">
+        <label for="troca-cpf">CPF</label>
+        <input type="text" id="troca-cpf" placeholder="000.000.000-00" maxlength="14" oninput="mascaraCPFModal(this)">
+      </div>
+      <div class="form-group">
+        <label for="troca-responsavel">Realizado por</label>
+        <input type="text" id="troca-responsavel" readonly
+               style="background:#f3f4f6;color:#6b7280;cursor:default;">
+      </div>
+
+      <div id="modal-msg" class="msg-feedback hidden"></div>
+
+      <div class="modal-actions">
+        <button class="btn-cancelar" onclick="fecharModal()">Cancelar</button>
+        <button class="btn-salvar" id="btn-confirmar-troca" onclick="confirmarTroca()">Confirmar Troca</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de notificação -->
+  <div id="toast" class="toast hidden"></div>
+
+  <main>
+    <!-- Dashboard de totais -->
+    <div class="stats-bar" id="stats-bar">
+      <div class="stat-item">
+        <span class="stat-valor" id="stat-total">—</span>
+        <span class="stat-label">Leitos ocupados</span>
+      </div>
+      <div class="stat-sep"></div>
+      <div class="stat-item stat-ok">
+        <span class="stat-valor" id="stat-com-aut">—</span>
+        <span class="stat-label">Com autorizado</span>
+      </div>
+      <div class="stat-sep"></div>
+      <div class="stat-item stat-warn">
+        <span class="stat-valor" id="stat-pendentes">—</span>
+        <span class="stat-label">Pendentes</span>
+      </div>
+    </div>
+
+    <div class="filtros">
+      <select id="filtro-unidade" onchange="filtrar()">
+        <option value="">Todas as unidades</option>
+      </select>
+      <input type="text" id="filtro-paciente" placeholder="Filtrar por paciente..." oninput="filtrar()">
+      <input type="text" id="filtro-cpf" placeholder="Buscar por CPF..." maxlength="14" oninput="mascaraFiltro(this); filtrar()">
+      <label>
+        <input type="checkbox" id="filtro-pendentes" onchange="filtrar()"> Somente pendentes (sem autorizado)
+      </label>
+    </div>
+
+    <div id="grid-leitos" class="grid-leitos">
+      <p class="loading">Carregando leitos...</p>
+    </div>
+  </main>
+
+  <script>
+    const API = "http://localhost:8000";
+    const WS_URL = "ws://localhost:8000/ws/painel";
+    let leitosData = [];
+    let ws;
+
+    // ─── Auth ──────────────────────────────────────────────────────────────────
+    const token = localStorage.getItem("token");
+    const role = localStorage.getItem("role");
+    const nomeUsuario = localStorage.getItem("nome");
+    if (!token) window.location.href = "login.html";
+
+    let _saindo = false;
+
+    function authHeaders() {
+      return { "Content-Type": "application/json", "Authorization": `Bearer ${token}` };
+    }
+    function sair() {
+      if (_saindo) return;
+      _saindo = true;
+      try { if (ws) ws.close(); } catch {}
+      localStorage.clear();
+      window.location.href = "login.html";
+    }
+
+    // ─── WebSocket ────────────────────────────────────────────────────────────
+    function conectarWS() {
+      ws = new WebSocket(WS_URL);
+
+      ws.onopen = () => {
+        document.getElementById("status-ws").textContent = "Conectado";
+        document.getElementById("status-ws").className = "badge badge-on";
+      };
+
+      ws.onclose = () => {
+        document.getElementById("status-ws").textContent = "Desconectado";
+        document.getElementById("status-ws").className = "badge badge-off";
+        if (!_saindo) setTimeout(conectarWS, 5000);
+      };
+
+      ws.onmessage = (ev) => {
+        if (_saindo) return;
+        const evt = JSON.parse(ev.data);
+        const msgs = {
+          sync_leitos: `Painel atualizado — ${evt.total ?? ""} leitos`,
+          novo_autorizado: `Novo autorizado: ${evt.nome ?? ""}`,
+          troca_acompanhante: `Acompanhante trocado: ${evt.nome ?? ""}`,
+          autorizado_revogado: "Autorizado revogado",
+        };
+        mostrarToast(msgs[evt.evento] || "Atualização recebida");
+        carregarLeitos();
+      };
+    }
+
+    // ─── Dados ────────────────────────────────────────────────────────────────
+    async function carregarLeitos() {
+      if (_saindo || !token) return;
+      try {
+        const resp = await fetch(`${API}/leitos/?apenas_ocupados=true`, { headers: authHeaders() });
+        if (_saindo) return;
+        if (resp.status === 401) { sair(); return; }
+        leitosData = await resp.json();
+        document.getElementById("ultima-sync").textContent =
+          "Atualizado: " + new Date().toLocaleTimeString("pt-BR");
+        atualizarFiltroUnidades();
+        filtrar();
+      } catch (e) {
+        if (_saindo) return;
+        document.getElementById("grid-leitos").innerHTML =
+          `<p class="erro">Erro ao carregar dados. Verifique a conexão com o servidor.</p>`;
+      }
+    }
+
+    // ─── Renderização ─────────────────────────────────────────────────────────
+    function atualizarFiltroUnidades() {
+      const sel = document.getElementById("filtro-unidade");
+      const atual = sel.value;
+      const unidades = [...new Set(leitosData.map(l => l.ds_unid_int || "").filter(Boolean))].sort();
+      sel.innerHTML = `<option value="">Todas as unidades</option>` +
+        unidades.map(u => `<option value="${u}"${u === atual ? " selected" : ""}>${u}</option>`).join("");
+    }
+
+    function mascaraFiltro(input) {
+      let v = input.value.replace(/\D/g, "").slice(0, 11);
+      if (v.length > 9) v = v.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, "$1.$2.$3-$4");
+      else if (v.length > 6) v = v.replace(/(\d{3})(\d{3})(\d{1,3})/, "$1.$2.$3");
+      else if (v.length > 3) v = v.replace(/(\d{3})(\d{1,3})/, "$1.$2");
+      input.value = v;
+    }
+
+    function filtrar() {
+      const fUnidade = document.getElementById("filtro-unidade").value;
+      const fPaciente = document.getElementById("filtro-paciente").value.toLowerCase();
+      const fCpf = document.getElementById("filtro-cpf").value.replace(/\D/g, "");
+      const fPendentes = document.getElementById("filtro-pendentes").checked;
+
+      const filtrado = leitosData.filter(l => {
+        const paciente = (l.nm_paciente || "").toLowerCase();
+        const temAutorizado = l.autorizados.some(a => a.ativo);
+        if (fUnidade && l.ds_unid_int !== fUnidade) return false;
+        if (fPaciente && !paciente.includes(fPaciente)) return false;
+        if (fCpf && !l.autorizados.some(a => a.ativo && a.cpf.replace(/\D/g, "").includes(fCpf))) return false;
+        if (fPendentes && temAutorizado) return false;
+        return true;
+      });
+
+      // Atualiza stats com os dados completos (não filtrados)
+      const total = leitosData.length;
+      const comAut = leitosData.filter(l => l.autorizados.some(a => a.ativo)).length;
+      document.getElementById("stat-total").textContent = total;
+      document.getElementById("stat-com-aut").textContent = comAut;
+      document.getElementById("stat-pendentes").textContent = total - comAut;
+
+      renderizarGrid(filtrado);
+    }
+
+    function renderizarGrid(leitos) {
+      const grid = document.getElementById("grid-leitos");
+      if (!leitos.length) {
+        grid.innerHTML = "<p class='vazio'>Nenhum leito encontrado.</p>";
+        return;
+      }
+
+      grid.innerHTML = leitos.map((l, idx) => {
+        const delay = `animation-delay:${idx * 45}ms`;
+        const ativos = l.autorizados.filter(a => a.ativo);
+        const status = ativos.length === 0 ? "pendente" : "ok";
+        const badgeStatus = status === "ok"
+          ? `<span class="badge badge-on">OK</span>`
+          : `<span class="badge badge-warn">Pendente</span>`;
+
+        const listaAutorizados = ativos.length
+          ? ativos.map(a => {
+              const agora = new Date();
+              const expirado = a.valido_ate && new Date(a.valido_ate) < agora;
+              const expiraBreve = a.valido_ate && !expirado && (new Date(a.valido_ate) - agora) < 24 * 3600 * 1000;
+
+              let tagValidade = "";
+              if (a.valido_ate) {
+                const dt = new Date(a.valido_ate).toLocaleDateString("pt-BR");
+                const hora = new Date(a.valido_ate).toLocaleTimeString("pt-BR", {hour:"2-digit",minute:"2-digit"});
+                if (expirado) {
+                  tagValidade = `<span class="tag-expirado">Expirado</span>`;
+                } else if (expiraBreve) {
+                  tagValidade = `<span class="tag-expira-breve">Expira ${dt} ${hora}</span>`;
+                } else {
+                  tagValidade = `<span class="tag-valido">Até ${dt}</span>`;
+                }
+              }
+
+              const cadPor = a.cadastrado_por ? `<span class="cad-por">por ${a.cadastrado_por}</span>` : "";
+              const obsTag = a.observacao ? `<span class="obs-tag" title="${a.observacao.replace(/"/g,'&quot;')}">📝</span>` : "";
+              const nomeEsc = a.nome.replace(/'/g, "\\'");
+              return `
+              <li class="autorizado-item">
+                <span class="tag-tipo tag-${a.tipo}">${a.tipo}</span>
+                <strong class="nome-privado">${a.nome}</strong>
+                ${tagValidade}
+                ${cadPor}
+                ${obsTag}
+                <button class="btn-revogar" onclick="revogarAutorizado('${a.id}','${nomeEsc}')" title="Revogar acesso">✕</button>
+              </li>`;
+            }).join("")
+          : `<li class="sem-autorizado">Nenhum autorizado cadastrado</li>`;
+
+        const dtInternacao = l.dt_internacao
+          ? new Date(l.dt_internacao).toLocaleDateString("pt-BR")
+          : "—";
+        const diasInternado = l.dt_internacao
+          ? Math.floor((Date.now() - new Date(l.dt_internacao)) / 86400000)
+          : null;
+        const labelDias = diasInternado !== null
+          ? ` <span class="dias-internado">(${diasInternado}d)</span>`
+          : "";
+
+        const temAcompanhante = ativos.some(a => a.tipo === "acompanhante");
+        const nmPacienteEsc = (l.nm_paciente || "").replace(/'/g, "\\'");
+        const btnTrocar = temAcompanhante
+          ? `<button class="btn-trocar" onclick="abrirModal('${l.cd_leito}','${nmPacienteEsc}',null)">↔ Trocar</button>`
+          : "";
+
+        return `
+          <div class="card-leito card-${status}" style="${delay}">
+            <div class="card-header">
+              <div>
+                <span class="leito-num">${l.ds_leito || l.cd_leito}</span>
+                <span class="unidade">${l.ds_unid_int || ""}</span>
+              </div>
+              ${badgeStatus}
+            </div>
+            <div class="paciente-info">
+              <span class="nome-paciente nome-privado">${l.nm_paciente || "—"}</span>
+              <span class="dt-internacao">Internado: ${dtInternacao}${labelDias}</span>
+            </div>
+            <ul class="lista-autorizados">${listaAutorizados}</ul>
+            <div class="card-footer">
+              <a href="cadastro.html?leito=${l.cd_leito}" class="btn-add">+ Autorizar</a>
+              ${btnTrocar}
+              <button class="btn-historico" onclick="abrirHistorico('${l.cd_leito}','${(l.ds_leito || l.cd_leito).replace(/'/g,"\\'")}')">Histórico</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    // ─── Revogar Autorizado ───────────────────────────────────────────────────
+    async function revogarAutorizado(id, nome) {
+      if (!confirm(`Revogar acesso de "${nome}"?\n\nEsta ação não pode ser desfeita.`)) return;
+
+      try {
+        const resp = await fetch(`${API}/autorizados/${id}`, {
+          method: "DELETE",
+          headers: authHeaders(),
+        });
+        if (resp.ok || resp.status === 204) {
+          carregarLeitos();
+        } else if (resp.status === 401) {
+          sair();
+        } else {
+          const err = await resp.json().catch(() => ({}));
+          alert(err.detail || "Erro ao revogar autorizado.");
+        }
+      } catch {
+        alert("Erro de conexão com o servidor.");
+      }
+    }
+
+    // ─── Modal Troca ──────────────────────────────────────────────────────────
+    let _trocaLeito = null;
+    let _trocaIdAnterior = null;
+
+    function abrirModal(cdLeito, nmPaciente, idAnterior) {
+      _trocaLeito = cdLeito;
+      _trocaIdAnterior = idAnterior;
+      document.getElementById("modal-paciente-info").textContent =
+        `Paciente: ${nmPaciente || "—"} | Leito: ${cdLeito}`;
+      document.getElementById("troca-nome").value = "";
+      document.getElementById("troca-cpf").value = "";
+      document.getElementById("troca-responsavel").value = nomeUsuario || "";
+      document.getElementById("modal-msg").className = "msg-feedback hidden";
+      document.getElementById("modal-troca").classList.remove("hidden");
+    }
+
+    function fecharModal() {
+      document.getElementById("modal-troca").classList.add("hidden");
+    }
+
+    function mascaraCPFModal(input) {
+      let v = input.value.replace(/\D/g, "").slice(0, 11);
+      if (v.length > 9) v = v.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, "$1.$2.$3-$4");
+      else if (v.length > 6) v = v.replace(/(\d{3})(\d{3})(\d{1,3})/, "$1.$2.$3");
+      else if (v.length > 3) v = v.replace(/(\d{3})(\d{1,3})/, "$1.$2");
+      input.value = v;
+    }
+
+    async function confirmarTroca() {
+      const nome = document.getElementById("troca-nome").value.trim();
+      const cpf = document.getElementById("troca-cpf").value.trim();
+      const cadastradoPor = document.getElementById("troca-responsavel").value.trim();
+
+      if (!nome || !cpf) {
+        mostrarMsgModal("Preencha nome e CPF.", "erro");
+        return;
+      }
+
+      const btn = document.getElementById("btn-confirmar-troca");
+      btn.disabled = true;
+      btn.textContent = "Salvando...";
+
+      try {
+        const resp = await fetch(`${API}/autorizados/trocar`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            cd_leito: _trocaLeito,
+            nome,
+            cpf,
+            tipo: "acompanhante",
+            cadastrado_por: cadastradoPor || null,
+            id_anterior: _trocaIdAnterior || null,
+          }),
+        });
+
+        if (resp.ok) {
+          fecharModal();
+          carregarLeitos();
+        } else {
+          const err = await resp.json();
+          let detalhe = err.detail;
+          if (Array.isArray(detalhe)) detalhe = detalhe.map(e => e.msg).join("; ");
+          mostrarMsgModal(detalhe || "Erro ao trocar.", "erro");
+        }
+      } catch {
+        mostrarMsgModal("Erro de conexão.", "erro");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Confirmar Troca";
+      }
+    }
+
+    function mostrarMsgModal(texto, tipo) {
+      const el = document.getElementById("modal-msg");
+      el.textContent = texto;
+      el.className = `msg-feedback msg-${tipo}`;
+    }
+
+    // Fecha modal clicando fora
+    document.getElementById("modal-troca").addEventListener("click", function(e) {
+      if (e.target === this) fecharModal();
+    });
+
+    // ─── Modal Histórico ──────────────────────────────────────────────────────
+    async function abrirHistorico(cdLeito, dsLeito) {
+      document.getElementById("hist-leito-info").textContent = `Leito: ${dsLeito}`;
+      document.getElementById("hist-corpo").innerHTML = `<p class="loading">Carregando...</p>`;
+      document.getElementById("modal-historico").classList.remove("hidden");
+
+      try {
+        const resp = await fetch(`${API}/autorizados/leito/${cdLeito}/historico`, { headers: authHeaders() });
+        if (!resp.ok) throw new Error();
+        const lista = await resp.json();
+
+        if (!lista.length) {
+          document.getElementById("hist-corpo").innerHTML = `<p class="vazio" style="padding:16px 0">Nenhum registro histórico para este leito.</p>`;
+          return;
+        }
+
+        document.getElementById("hist-corpo").innerHTML = `
+          <table class="tabela-historico">
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th>Nome</th>
+                <th>CPF</th>
+                <th>Cadastrado por</th>
+                <th>Cadastrado em</th>
+                <th>Validade</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${lista.map(a => {
+                const criado = new Date(a.criado_em).toLocaleString("pt-BR", {dateStyle:"short",timeStyle:"short"});
+                const validade = a.valido_ate
+                  ? new Date(a.valido_ate).toLocaleDateString("pt-BR")
+                  : "—";
+                const agora = new Date();
+                const expirado = a.valido_ate && new Date(a.valido_ate) < agora;
+                const motivo = expirado ? `<span class="tag-expirado">Expirado</span>` : `<span class="tag-revogado">Revogado</span>`;
+                return `<tr>
+                  <td><span class="tag-tipo tag-${a.tipo}">${a.tipo}</span></td>
+                  <td>${a.nome}</td>
+                  <td class="cpf">${a.cpf}</td>
+                  <td>${a.cadastrado_por || "—"}</td>
+                  <td>${criado}</td>
+                  <td>${validade}</td>
+                  <td>${motivo}</td>
+                </tr>`;
+              }).join("")}
+            </tbody>
+          </table>`;
+      } catch {
+        document.getElementById("hist-corpo").innerHTML = `<p class="erro" style="padding:16px 0">Erro ao carregar histórico.</p>`;
+      }
+    }
+
+    function fecharHistorico() {
+      document.getElementById("modal-historico").classList.add("hidden");
+    }
+
+    document.getElementById("modal-historico").addEventListener("click", function(e) {
+      if (e.target === this) fecharHistorico();
+    });
+
+    // ─── Toast ────────────────────────────────────────────────────────────────
+    let _toastTimer = null;
+    function mostrarToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden", "toast-saindo");
+      if (_toastTimer) clearTimeout(_toastTimer);
+      _toastTimer = setTimeout(() => {
+        el.classList.add("toast-saindo");
+        setTimeout(() => el.classList.add("hidden"), 400);
+      }, 3000);
+    }
+
+    // ─── Privacidade ──────────────────────────────────────────────────────────
+    let _nomesOcultos = false;
+
+    function togglePrivacidade() {
+      _nomesOcultos = !_nomesOcultos;
+      document.body.classList.toggle("nomes-ocultos", _nomesOcultos);
+      const btn = document.getElementById("btn-privacidade");
+      btn.title = _nomesOcultos ? "Revelar nomes" : "Ocultar nomes";
+      btn.style.background = _nomesOcultos ? "#334155" : "#1e3a5f";
+      btn.style.color = _nomesOcultos ? "#f1f5f9" : "#cbd5e1";
+      // Alterna ícone olho aberto / fechado
+      document.getElementById("icone-olho").innerHTML = _nomesOcultos
+        ? `<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>`
+        : `<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>`;
+    }
+
+    // ─── Init ─────────────────────────────────────────────────────────────────
+    document.getElementById("span-nome-usr").textContent = nomeUsuario || "";
+    if (role === "admin") document.getElementById("link-admin").style.display = "inline-block";
+    conectarWS();
+    carregarLeitos();
+  </script>
+</body>
+</html>

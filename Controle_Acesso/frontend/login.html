@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — Controle de Acesso</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    @keyframes loginFadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .login-box {
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 380px;
+      animation: loginFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .logo {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .logo img {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .logo h1 {
+      font-size: 1.4rem;
+      color: #003366;
+      font-weight: 700;
+    }
+    .logo p {
+      font-size: 0.85rem;
+      color: #6b7280;
+      margin-top: 4px;
+    }
+    .form-group {
+      margin-bottom: 18px;
+    }
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 6px;
+    }
+    input {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      transition: border-color 0.2s;
+    }
+    input:focus {
+      outline: none;
+      border-color: #3b82f6;
+    }
+    .btn-login {
+      width: 100%;
+      padding: 12px;
+      background: #003366;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: opacity 0.2s;
+    }
+    .btn-login:hover { opacity: 0.85; }
+    .btn-login:disabled { background: #9ca3af; cursor: not-allowed; }
+    .msg-erro {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      margin-bottom: 14px;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="login-box">
+    <div class="logo">
+      <img src="assets/logo.jpg" alt="Logo" style="width:48px;height:48px;object-fit:cover;border-radius:10px;display:block;margin:0 auto 10px;">
+      <h1>Controle de Acesso</h1>
+      <p>Sistema de Visitas e Acompanhantes</p>
+    </div>
+
+    <div id="msg-erro" class="msg-erro hidden"></div>
+
+    <div class="form-group">
+      <label for="inp-user">Usuário</label>
+      <input type="text" id="inp-user" placeholder="seu.usuario" autocomplete="username">
+    </div>
+    <div class="form-group">
+      <label for="inp-senha">Senha</label>
+      <input type="password" id="inp-senha" placeholder="••••••••" autocomplete="current-password"
+             onkeydown="if(event.key==='Enter') logar()">
+    </div>
+
+    <button class="btn-login" id="btn-logar" onclick="logar()">Entrar</button>
+  </div>
+
+  <script>
+    const API = "http://localhost:8000";
+
+    // Se já está logado, redireciona
+    if (localStorage.getItem("token")) {
+      window.location.href = "painel.html";
+    }
+
+    async function logar() {
+      const username = document.getElementById("inp-user").value.trim();
+      const senha = document.getElementById("inp-senha").value;
+      const btn = document.getElementById("btn-logar");
+      const msgErro = document.getElementById("msg-erro");
+
+      if (!username || !senha) {
+        mostrarErro("Preencha usuário e senha.");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Entrando...";
+      msgErro.classList.add("hidden");
+
+      try {
+        const resp = await fetch(`${API}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, senha }),
+        });
+
+        if (resp.ok) {
+          const data = await resp.json();
+          localStorage.setItem("token", data.access_token);
+          localStorage.setItem("role", data.role);
+          localStorage.setItem("nome", data.nome);
+          localStorage.setItem("id", data.id);
+          if (data.deve_trocar_senha) {
+            window.location.href = "trocar-senha.html";
+          } else {
+            window.location.href = "painel.html";
+          }
+        } else {
+          const err = await resp.json();
+          mostrarErro(err.detail || "Usuário ou senha inválidos.");
+        }
+      } catch {
+        mostrarErro("Erro de conexão com o servidor.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Entrar";
+      }
+    }
+
+    function mostrarErro(msg) {
+      const el = document.getElementById("msg-erro");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>

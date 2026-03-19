@@ -1,0 +1,92 @@
+services:
+  portal-hab:
+    build:
+      context: ./Portal-HAB
+      dockerfile: ../Dockerfile
+    container_name: portal-hab
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - NODE_ENV=production
+    volumes:
+      - portal-data:/app/src/database/data
+    restart: always
+
+  contratos:
+    build:
+      context: ./Monitoramento-Contratos-HAB-CMAB
+      dockerfile: ../Dockerfile
+    container_name: contratos-hab
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - NODE_ENV=production
+    volumes:
+      - contratos-data:/app/src/database/data
+    restart: always
+
+  versoes:
+    build:
+      context: ./Monitoramento-Versoes-ERPs
+      dockerfile: ../Dockerfile
+    container_name: versoes-erps
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - NODE_ENV=production
+    volumes:
+      - versoes-data:/app/src/database/data
+    restart: always
+
+  projetos:
+    build:
+      context: ./Monitoramento-Projetos
+      dockerfile: ../Dockerfile
+    container_name: monitoramento-projetos
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      - NODE_ENV=production
+    volumes:
+      - projetos-data:/app/src/database/data
+    restart: always
+
+  ferias:
+    build:
+      context: ./Calendario-Ferias-TI
+      dockerfile: ../Dockerfile
+    container_name: calendario-ferias
+    ports:
+      - "3003:3003"
+    environment:
+      - PORT=3003
+      - NODE_ENV=production
+    volumes:
+      - ferias-data:/app/src/database/data
+    restart: always
+
+  demandas:
+    build:
+      context: ./Sistema-Demandas-Kanban
+      dockerfile: ../Dockerfile
+    container_name: demandas-kanban
+    ports:
+      - "3004:3004"
+    environment:
+      - PORT=3004
+      - NODE_ENV=production
+    volumes:
+      - demandas-data:/app/src/database/data
+    restart: always
+
+volumes:
+  portal-data:
+  contratos-data:
+  versoes-data:
+  projetos-data:
+  ferias-data:
+  demandas-data:

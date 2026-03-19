@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel Admin — Controle de Acesso</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <style>
+    .admin-tabs { display: flex; gap: 8px; margin-bottom: 24px; border-bottom: 2px solid #e5e7eb; padding-bottom: 0; }
+    .tab-btn {
+      padding: 10px 20px; background: none; border: none; font-size: 0.95rem;
+      font-weight: 600; color: #6b7280; cursor: pointer; border-bottom: 3px solid transparent;
+      margin-bottom: -2px; transition: all 0.15s;
+    }
+    .tab-btn.ativo { color: #1a1a2e; border-bottom-color: #3b82f6; }
+    .tab-content { display: none; }
+    .tab-content.ativo { display: block; }
+
+    /* Stats */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .stat-card { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); text-align: center; }
+    .stat-card .valor { font-size: 2rem; font-weight: 700; color: #1a1a2e; }
+    .stat-card .label { font-size: 0.8rem; color: #6b7280; margin-top: 4px; }
+
+    /* Tabelas */
+    .table-wrap { background: #fff; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th { background: #f9fafb; padding: 10px 16px; text-align: left; font-weight: 600; color: #374151;
+         border-bottom: 1px solid #e5e7eb; white-space: nowrap; }
+    td { padding: 10px 16px; border-bottom: 1px solid #f3f4f6; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f9fafb; }
+
+    .badge-role-admin { background: #dbeafe; color: #1d4ed8; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600; }
+    .badge-role-user  { background: #f3f4f6; color: #374151; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600; }
+    .badge-ativo   { background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; }
+    .badge-inativo { background: #fee2e2; color: #b91c1c; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; }
+
+    .btn-sm { padding: 4px 12px; font-size: 0.78rem; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; }
+    .btn-edit  { background: #eff6ff; color: #1d4ed8; }
+    .btn-desativar { background: #fee2e2; color: #b91c1c; }
+    .btn-ativar    { background: #dcfce7; color: #15803d; }
+
+    .toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+
+    /* Modal usuário */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 200; }
+    .modal-overlay.hidden { display: none; }
+    .modal-box { background: #fff; border-radius: 12px; padding: 28px; width: 100%; max-width: 420px; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+    .modal-box h2 { font-size: 1.1rem; margin-bottom: 20px; color: #1a1a2e; }
+    .modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px; }
+    .btn-cancelar { padding: 9px 18px; border-radius: 8px; background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; cursor: pointer; }
+
+    .log-acao { font-family: monospace; background: #f3f4f6; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem; }
+    .log-filtros { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+    .log-filtros input, .log-filtros select {
+      padding: 7px 12px; border: 1px solid #d1d5db; border-radius: 7px; font-size: 0.85rem; background: #fff;
+    }
+
+    .nome-usuario { display: flex; align-items: center; gap: 4px; }
+    .voce-badge { background: #fef3c7; color: #92400e; padding: 1px 6px; border-radius: 8px; font-size: 0.7rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <h1>Painel Administrativo</h1>
+      <div class="header-status">
+        <span id="nome-usuario" style="color:#ccc; font-size:0.85rem;"></span>
+        <a href="painel.html" class="btn-cadastro" style="background:#374151;">← Painel de Leitos</a>
+        <button onclick="sair()" style="background:#b91c1c;color:#fff;border:none;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:0.85rem;">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Modal criar/editar usuário -->
+  <div id="modal-usuario" class="modal-overlay hidden">
+    <div class="modal-box">
+      <h2 id="modal-titulo">Novo Usuário</h2>
+      <input type="hidden" id="edit-id">
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="edit-username" placeholder="nome.sobrenome">
+      </div>
+      <div class="form-group">
+        <label>Nome Completo</label>
+        <input type="text" id="edit-nome" placeholder="Nome do usuário">
+      </div>
+      <div class="form-group">
+        <label>Senha <span id="senha-hint" style="font-weight:400;color:#6b7280;">(deixe em branco para não alterar)</span></label>
+        <input type="password" id="edit-senha" placeholder="••••••••">
+      </div>
+      <div class="form-group">
+        <label>Perfil</label>
+        <select id="edit-role">
+          <option value="user">Usuário</option>
+          <option value="admin">Administrador</option>
+        </select>
+      </div>
+      <div id="modal-msg" style="font-size:0.85rem;color:#b91c1c;margin-top:4px;"></div>
+      <div class="modal-actions">
+        <button class="btn-cancelar" onclick="fecharModal()">Cancelar</button>
+        <button class="btn-salvar" id="btn-salvar-usuario" onclick="salvarUsuario()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <!-- Stats -->
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card"><div class="valor" id="stat-usuarios">—</div><div class="label">Usuários ativos</div></div>
+      <div class="stat-card"><div class="valor" id="stat-acoes">—</div><div class="label">Ações hoje</div></div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="admin-tabs">
+      <button class="tab-btn ativo" onclick="mudarTab('usuarios')">Usuários</button>
+      <button class="tab-btn" onclick="mudarTab('logs')">Log de Atividades</button>
+    </div>
+
+    <!-- Tab Usuários -->
+    <div id="tab-usuarios" class="tab-content ativo">
+      <div class="toolbar">
+        <button class="btn-cadastro" onclick="abrirModalNovo()">+ Novo Usuário</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Usuário</th>
+              <th>Nome</th>
+              <th>Perfil</th>
+              <th>Status</th>
+              <th>Último acesso</th>
+              <th>Criado em</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-usuarios"><tr><td colspan="7" style="text-align:center;color:#6b7280;padding:24px">Carregando...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab Logs -->
+    <div id="tab-logs" class="tab-content">
+      <div class="log-filtros">
+        <input type="text" id="filtro-log-user" placeholder="Filtrar por usuário..." oninput="carregarLogs()">
+        <select id="filtro-log-acao" onchange="carregarLogs()">
+          <option value="">Todas as ações</option>
+          <option value="login">login</option>
+          <option value="login_falhou">login_falhou</option>
+          <option value="cadastro_autorizado">cadastro_autorizado</option>
+          <option value="troca_acompanhante">troca_acompanhante</option>
+          <option value="revogar_autorizado">revogar_autorizado</option>
+          <option value="criar_usuario">criar_usuario</option>
+          <option value="atualizar_usuario">atualizar_usuario</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Data/Hora</th><th>Usuário</th><th>Ação</th><th>Detalhes</th><th>IP</th></tr>
+          </thead>
+          <tbody id="tbody-logs"><tr><td colspan="5" style="text-align:center;color:#6b7280;padding:24px">Carregando...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const API = "http://localhost:8000";
+    const token = localStorage.getItem("token");
+    const role = localStorage.getItem("role");
+    const meuId = localStorage.getItem("id") || null;
+
+    if (!token || role !== "admin") {
+      window.location.href = "login.html";
+    }
+
+    document.getElementById("nome-usuario").textContent = localStorage.getItem("nome") || "";
+
+    const headers = () => ({ "Content-Type": "application/json", "Authorization": `Bearer ${token}` });
+
+    function sair() {
+      localStorage.clear();
+      window.location.href = "login.html";
+    }
+
+    function mudarTab(aba) {
+      document.querySelectorAll(".tab-btn").forEach((b, i) => {
+        const abas = ["usuarios", "logs"];
+        b.classList.toggle("ativo", abas[i] === aba);
+      });
+      document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("ativo"));
+      document.getElementById(`tab-${aba}`).classList.add("ativo");
+      if (aba === "logs") carregarLogs();
+    }
+
+    // ─── Stats ────────────────────────────────────────────────────────────────
+    async function carregarStats() {
+      try {
+        const r = await fetch(`${API}/admin/stats`, { headers: headers() });
+        const d = await r.json();
+        document.getElementById("stat-usuarios").textContent = d.total_usuarios_ativos;
+        document.getElementById("stat-acoes").textContent = d.acoes_hoje;
+      } catch {}
+    }
+
+    // ─── Usuários ─────────────────────────────────────────────────────────────
+    let usuarios = [];
+
+    async function carregarUsuarios() {
+      const r = await fetch(`${API}/admin/usuarios`, { headers: headers() });
+      usuarios = await r.json();
+      renderUsuarios();
+    }
+
+    function renderUsuarios() {
+      const tbody = document.getElementById("tbody-usuarios");
+      if (!usuarios.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#6b7280;padding:24px">Nenhum usuário.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = usuarios.map(u => `
+        <tr>
+          <td><span class="nome-usuario">${u.username}</span></td>
+          <td>${u.nome}</td>
+          <td><span class="badge-role-${u.role}">${u.role === 'admin' ? 'Admin' : 'Usuário'}</span></td>
+          <td><span class="${u.ativo ? 'badge-ativo' : 'badge-inativo'}">${u.ativo ? 'Ativo' : 'Inativo'}</span></td>
+          <td>${u.ultimo_acesso ? new Date(u.ultimo_acesso).toLocaleString('pt-BR') : '—'}</td>
+          <td>${new Date(u.criado_em).toLocaleDateString('pt-BR')}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn-sm btn-edit" onclick="abrirModalEditar('${u.id}')">Editar</button>
+            ${u.ativo
+              ? `<button class="btn-sm btn-desativar" onclick="toggleAtivo('${u.id}', false)">Desativar</button>`
+              : `<button class="btn-sm btn-ativar" onclick="toggleAtivo('${u.id}', true)">Ativar</button>`}
+          </td>
+        </tr>`).join("");
+    }
+
+    function abrirModalNovo() {
+      document.getElementById("modal-titulo").textContent = "Novo Usuário";
+      document.getElementById("edit-id").value = "";
+      document.getElementById("edit-username").value = "";
+      document.getElementById("edit-username").disabled = false;
+      document.getElementById("edit-nome").value = "";
+      document.getElementById("edit-senha").value = "";
+      document.getElementById("edit-role").value = "user";
+      document.getElementById("senha-hint").style.display = "none";
+      document.getElementById("modal-msg").textContent = "";
+      document.getElementById("modal-usuario").classList.remove("hidden");
+    }
+
+    function abrirModalEditar(id) {
+      const u = usuarios.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById("modal-titulo").textContent = "Editar Usuário";
+      document.getElementById("edit-id").value = u.id;
+      document.getElementById("edit-username").value = u.username;
+      document.getElementById("edit-username").disabled = true;
+      document.getElementById("edit-nome").value = u.nome;
+      document.getElementById("edit-senha").value = "";
+      document.getElementById("edit-role").value = u.role;
+      document.getElementById("senha-hint").style.display = "inline";
+      document.getElementById("modal-msg").textContent = "";
+      document.getElementById("modal-usuario").classList.remove("hidden");
+    }
+
+    function fecharModal() {
+      document.getElementById("modal-usuario").classList.add("hidden");
+    }
+
+    async function salvarUsuario() {
+      const id = document.getElementById("edit-id").value;
+      const username = document.getElementById("edit-username").value.trim();
+      const nome = document.getElementById("edit-nome").value.trim();
+      const senha = document.getElementById("edit-senha").value;
+      const role = document.getElementById("edit-role").value;
+      const btn = document.getElementById("btn-salvar-usuario");
+
+      if (!nome || (!id && (!username || !senha))) {
+        document.getElementById("modal-msg").textContent = "Preencha todos os campos obrigatórios.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Salvando...";
+
+      try {
+        let resp;
+        if (id) {
+          const body = { nome, role };
+          if (senha) body.senha = senha;
+          resp = await fetch(`${API}/admin/usuarios/${id}`, {
+            method: "PUT", headers: headers(), body: JSON.stringify(body),
+          });
+        } else {
+          resp = await fetch(`${API}/admin/usuarios`, {
+            method: "POST", headers: headers(),
+            body: JSON.stringify({ username, nome, senha, role }),
+          });
+        }
+
+        if (resp.ok) {
+          fecharModal();
+          await carregarUsuarios();
+          await carregarStats();
+        } else {
+          const err = await resp.json();
+          document.getElementById("modal-msg").textContent = err.detail || "Erro ao salvar.";
+        }
+      } catch {
+        document.getElementById("modal-msg").textContent = "Erro de conexão.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Salvar";
+      }
+    }
+
+    async function toggleAtivo(id, ativo) {
+      await fetch(`${API}/admin/usuarios/${id}`, {
+        method: "PUT", headers: headers(), body: JSON.stringify({ ativo }),
+      });
+      await carregarUsuarios();
+    }
+
+    document.getElementById("modal-usuario").addEventListener("click", function(e) {
+      if (e.target === this) fecharModal();
+    });
+
+    // ─── Logs ─────────────────────────────────────────────────────────────────
+    async function carregarLogs() {
+      const user = document.getElementById("filtro-log-user")?.value?.trim();
+      const acao = document.getElementById("filtro-log-acao")?.value;
+      let url = `${API}/admin/logs?limite=200`;
+      if (user) url += `&username=${encodeURIComponent(user)}`;
+      if (acao) url += `&acao=${encodeURIComponent(acao)}`;
+
+      try {
+        const r = await fetch(url, { headers: headers() });
+        const logs = await r.json();
+        const tbody = document.getElementById("tbody-logs");
+        if (!logs.length) {
+          tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#6b7280;padding:24px">Nenhum log encontrado.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = logs.map(l => `
+          <tr>
+            <td style="white-space:nowrap">${new Date(l.criado_em).toLocaleString('pt-BR')}</td>
+            <td>${l.username || '<span style="color:#9ca3af">—</span>'}</td>
+            <td><span class="log-acao">${l.acao}</span></td>
+            <td style="color:#6b7280">${l.detalhes || '—'}</td>
+            <td style="color:#9ca3af;font-size:0.78rem">${l.ip || '—'}</td>
+          </tr>`).join("");
+      } catch {}
+    }
+
+    // ─── Init ──────────────────────────────────────────────────────────────────
+    carregarStats();
+    carregarUsuarios();
+  </script>
+</body>
+</html>

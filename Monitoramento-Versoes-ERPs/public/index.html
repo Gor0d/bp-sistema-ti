@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitoramento de Versões - ERP's</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/sidebar.css">
+</head>
+<body>
+  <div id="sidebar-container"></div>
+  <div class="container">
+    <header>
+      <img src="logo.jpg" alt="Hospital Logo" class="logo">
+      <div>
+        <h1>Monitoramento de Versões - ERP's e Integrações</h1>
+        <p class="subtitle">Controle de Versões MV Soul, Green e Sistemas Integrados</p>
+      </div>
+    </header>
+
+    <div class="stats-container" id="statsContainer">
+      <div class="stat-card">
+        <h3>Total de Sistemas</h3>
+        <p class="stat-value" id="totalSistemas">0</p>
+      </div>
+      <div class="stat-card alert">
+        <h3>Sistemas Desatualizados</h3>
+        <p class="stat-value" id="sistemasDesatualizados">0</p>
+      </div>
+      <div class="stat-card">
+        <h3>Atualizados</h3>
+        <p class="stat-value" id="sistemasAtualizados">0</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" onclick="openModal()">+ Adicionar Sistema</button>
+      <input type="text" id="searchInput" placeholder="🔍 Buscar sistema..." onkeyup="filterSistemas()">
+      <select id="filterCategoria" onchange="filterSistemas()">
+        <option value="">Todas as Categorias</option>
+        <option value="MV Soul">MV Soul</option>
+        <option value="Green">Green</option>
+        <option value="Integrações">Integrações</option>
+        <option value="Infraestrutura">Infraestrutura</option>
+        <option value="Outros">Outros</option>
+      </select>
+    </div>
+
+    <div class="table-container">
+      <table id="sistemasTable">
+        <thead>
+          <tr>
+            <th>Sistema</th>
+            <th>Categoria</th>
+            <th>Versão Atual</th>
+            <th>Versão Disponível</th>
+            <th>Ambiente</th>
+            <th>Última Atualização</th>
+            <th>Status</th>
+            <th>Criticidade</th>
+            <th>Responsável</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="sistemasBody">
+          <tr><td colspan="10" class="loading">Carregando sistemas...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="sistemaModal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeModal()">&times;</span>
+      <h2 id="modalTitle">Adicionar Sistema</h2>
+      <form id="sistemaForm" onsubmit="saveSistema(event)">
+        <input type="hidden" id="sistemaId">
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="nome_sistema">Nome do Sistema *</label>
+            <input type="text" id="nome_sistema" required>
+          </div>
+          <div class="form-group">
+            <label for="categoria">Categoria *</label>
+            <select id="categoria" required>
+              <option value="">Selecione...</option>
+              <option value="MV Soul">MV Soul</option>
+              <option value="Green">Green</option>
+              <option value="Integrações">Integrações</option>
+              <option value="Infraestrutura">Infraestrutura</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="versao_atual">Versão Atual *</label>
+            <input type="text" id="versao_atual" required placeholder="Ex: 2022.0.5-RELEASE">
+          </div>
+          <div class="form-group">
+            <label for="versao_disponivel">Versão Disponível</label>
+            <input type="text" id="versao_disponivel" placeholder="Ex: 2023.1.0-RELEASE">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="ambiente">Ambiente *</label>
+            <select id="ambiente" required>
+              <option value="">Selecione...</option>
+              <option value="Produção">Produção</option>
+              <option value="Homologação">Homologação</option>
+              <option value="Desenvolvimento">Desenvolvimento</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="data_atualizacao">Data da Última Atualização</label>
+            <input type="date" id="data_atualizacao">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="status_atualizacao">Status da Atualização *</label>
+            <select id="status_atualizacao" required>
+              <option value="">Selecione...</option>
+              <option value="Atualizado">Atualizado</option>
+              <option value="Desatualizado">Desatualizado</option>
+              <option value="Em Atualização">Em Atualização</option>
+              <option value="Aguardando">Aguardando</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="critica_atualizacao">Criticidade da Atualização</label>
+            <select id="critica_atualizacao">
+              <option value="">Selecione...</option>
+              <option value="Crítica">Crítica</option>
+              <option value="Alta">Alta</option>
+              <option value="Média">Média</option>
+              <option value="Baixa">Baixa</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="responsavel">Responsável</label>
+          <input type="text" id="responsavel" placeholder="Nome do responsável">
+        </div>
+
+        <div class="form-group">
+          <label for="observacoes">Observações</label>
+          <textarea id="observacoes" rows="3" placeholder="Observações sobre o sistema..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="changelog">Changelog / Novidades</label>
+          <textarea id="changelog" rows="4" placeholder="Principais mudanças e novidades da versão..."></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/sidebar.js"></script>
+</body>
+</html>

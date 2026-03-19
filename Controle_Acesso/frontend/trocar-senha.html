@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trocar Senha — Controle de Acesso</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .box {
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 400px;
+      animation: fadeIn 0.4s ease both;
+    }
+    .topo { text-align: center; margin-bottom: 28px; }
+    .topo img { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; display: block; margin: 0 auto 10px; }
+    .topo h1 { font-size: 1.3rem; color: #003366; font-weight: 700; }
+    .topo p { font-size: 0.85rem; color: #6b7280; margin-top: 6px; }
+    .aviso {
+      background: #fef3c7; border: 1px solid #fde68a; border-radius: 8px;
+      padding: 10px 14px; font-size: 0.85rem; color: #92400e; margin-bottom: 20px;
+    }
+    .form-group { margin-bottom: 18px; }
+    label { display: block; font-size: 0.88rem; font-weight: 600; color: #374151; margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 11px 14px;
+      border: 1.5px solid #d1d5db; border-radius: 8px;
+      font-size: 0.95rem; transition: border-color 0.2s;
+    }
+    input:focus { outline: none; border-color: #3b82f6; }
+    .btn {
+      width: 100%; padding: 12px; background: #003366; color: #fff;
+      border: none; border-radius: 8px; font-size: 1rem; font-weight: 600;
+      cursor: pointer; transition: opacity 0.2s; margin-top: 4px;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn:disabled { background: #9ca3af; cursor: not-allowed; }
+    .msg { border-radius: 8px; padding: 10px 14px; font-size: 0.88rem; margin-bottom: 14px; }
+    .msg-erro   { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+    .msg-ok     { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    .hidden { display: none; }
+    .hint { font-size: 0.78rem; color: #9ca3af; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="topo">
+      <img src="assets/logo.jpg" alt="Logo">
+      <h1>Trocar Senha</h1>
+      <p>Por segurança, defina uma nova senha para continuar.</p>
+    </div>
+
+    <div class="aviso">
+      Este é seu primeiro acesso. Você precisa trocar a senha antes de usar o sistema.
+    </div>
+
+    <div id="msg" class="msg hidden"></div>
+
+    <div class="form-group">
+      <label for="inp-atual">Senha atual</label>
+      <input type="password" id="inp-atual" placeholder="Senha fornecida pelo administrador"
+             onkeydown="if(event.key==='Enter') trocar()">
+    </div>
+    <div class="form-group">
+      <label for="inp-nova">Nova senha</label>
+      <input type="password" id="inp-nova" placeholder="Mínimo 6 caracteres"
+             onkeydown="if(event.key==='Enter') trocar()">
+      <span class="hint">Mínimo 6 caracteres</span>
+    </div>
+    <div class="form-group">
+      <label for="inp-confirma">Confirmar nova senha</label>
+      <input type="password" id="inp-confirma" placeholder="Repita a nova senha"
+             onkeydown="if(event.key==='Enter') trocar()">
+    </div>
+
+    <button class="btn" id="btn-trocar" onclick="trocar()">Salvar Nova Senha</button>
+  </div>
+
+  <script>
+    const API = "http://localhost:8000";
+    const token = localStorage.getItem("token");
+    if (!token) window.location.href = "login.html";
+
+    async function trocar() {
+      const atual = document.getElementById("inp-atual").value;
+      const nova = document.getElementById("inp-nova").value;
+      const confirma = document.getElementById("inp-confirma").value;
+      const btn = document.getElementById("btn-trocar");
+
+      if (!atual || !nova || !confirma) {
+        mostrar("Preencha todos os campos.", "erro");
+        return;
+      }
+      if (nova !== confirma) {
+        mostrar("As senhas não coincidem.", "erro");
+        return;
+      }
+      if (nova.length < 6) {
+        mostrar("A nova senha deve ter ao menos 6 caracteres.", "erro");
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Salvando...";
+
+      try {
+        const resp = await fetch(`${API}/auth/trocar-senha`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+          body: JSON.stringify({ senha_atual: atual, nova_senha: nova }),
+        });
+
+        if (resp.ok || resp.status === 204) {
+          mostrar("Senha alterada com sucesso! Redirecionando...", "ok");
+          setTimeout(() => window.location.href = "painel.html", 1500);
+        } else {
+          const err = await resp.json();
+          mostrar(err.detail || "Erro ao trocar a senha.", "erro");
+        }
+      } catch {
+        mostrar("Erro de conexão com o servidor.", "erro");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Salvar Nova Senha";
+      }
+    }
+
+    function mostrar(msg, tipo) {
+      const el = document.getElementById("msg");
+      el.textContent = msg;
+      el.className = `msg msg-${tipo}`;
+    }
+  </script>
+</body>
+</html>

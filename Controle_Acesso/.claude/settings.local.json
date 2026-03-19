@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir -p \"c:/Users/emerson.guimaraes/Projetos TI/Controle_Acesso/backend/app/routers\")",
+      "Bash(mkdir -p \"c:/Users/emerson.guimaraes/Projetos TI/Controle_Acesso/frontend/assets\")",
+      "Bash(pip show:*)",
+      "Bash(python testar_oracle.py)",
+      "Bash(pip install:*)",
+      "Bash(curl -s http://localhost:8000/health)",
+      "Bash(python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000)",
+      "Bash(taskkill /F /IM python.exe)",
+      "Bash(taskkill //F //IM python.exe)",
+      "Bash(curl -s \"http://localhost:8000/leitos/?apenas_ocupados=true\")",
+      "Bash(python -c \"import sys,json; data=json.load\\(sys.stdin\\); print\\(f''''Total leitos: {len\\(data\\)}''''\\); [print\\(f''''  {l[\"\"ds_leito\"\"]} | {l[\"\"ds_unid_int\"\"]} | {l[\"\"nm_paciente\"\"]}''''\\) for l in data[:5]]\")",
+      "Bash(python -m http.server 5500)",
+      "Bash(curl -s http://localhost:5500/painel.html)",
+      "Bash(netstat -ano)",
+      "Bash(taskkill //PID 91128 //F)",
+      "Bash(taskkill //PID 79236 //F)",
+      "Bash(taskkill //PID 72852 //F)",
+      "Bash(python -m pip install \"python-jose[cryptography]==3.3.0\" \"passlib[bcrypt]==1.7.4\" --quiet)"
+    ]
+  }
+}
