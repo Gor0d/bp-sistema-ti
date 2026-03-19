@@ -1,4 +1,4 @@
-const API_URL = 'http://localhost:3000/api/contratos';
+const API_URL = `${window.location.origin}/api/contratos`;
 let contratos = [];
 let editingId = null;
 

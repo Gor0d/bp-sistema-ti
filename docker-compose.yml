@@ -5,7 +5,7 @@ services:
       dockerfile: ../Dockerfile
     container_name: portal-hab
     ports:
-      - "4045:4000"
+      - "4044:4000"
     environment:
       - PORT=4000
       - NODE_ENV=production

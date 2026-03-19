@@ -1,4 +1,4 @@
-const API_URL = 'http://localhost:3001/api/sistemas';
+const API_URL = `${window.location.origin}/api/sistemas`;
 let sistemas = [];
 let editingId = null;
 
